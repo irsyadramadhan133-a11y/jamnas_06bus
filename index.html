@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Pendaftaran JAMNAS BMC 2026</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root { --primary: #1e3799; --accent: #f39c12; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; color: #333; }
+        
+        #login-page { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 15px; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.1); width: 100%; max-width: 550px; }
+        
+        header { text-align: center; margin-bottom: 20px; }
+        header h1 { font-size: 1.3em; color: var(--primary); margin: 0; text-transform: uppercase; }
+        header p { font-size: 0.85em; color: #666; }
+
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 0.8em; color: var(--primary); }
+        
+        input, select { 
+            width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; 
+            font-size: 0.9em; box-sizing: border-box; outline: none;
+        }
+        input:focus, select:focus { border-color: var(--accent); }
+
+        button { 
+            width: 100%; padding: 12px; background: var(--primary); color: white; 
+            border: none; border-radius: 6px; font-weight: bold; cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #0c2461; }
+
+        /* Dashboard */
+        #dashboard { display: none; padding: 20px; }
+        .header-dash { background: var(--primary); color: white; padding: 15px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .grid-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 15px; }
+        .card-info { background: white; padding: 15px; border-radius: 10px; border-top: 4px solid var(--accent); }
+        #map { height: 280px; width: 100%; border-radius: 10px; margin-top: 10px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+<div id="login-page">
+    <div class="card">
+        <header>
+            <h1>JAMNAS BMC 2026</h1>
+            <p>Pendaftaran Unit Korwil/Korda (Jawa - Sumatera)</p>
+        </header>
+        
+        <form id="jamnasForm">
+            <div class="form-group">
+                <label>Nama Lengkap Panitia</label>
+                <input type="text" id="nama" placeholder="Contoh: Aris Busmania" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Pilih Pulau</label>
+                    <select id="pulau" onchange="filterProvinsi()" required>
+                        <option value="">-- Pulau --</option>
+                        <option value="Jawa">Pulau Jawa</option>
+                        <option value="Sumatera">Pulau Sumatera</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Provinsi</label>
+                    <select id="provinsi" onchange="filterKota()" disabled required>
+                        <option value="">-- Provinsi --</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Pilih Korwil (Kabupaten/Kota)</label>
+                <select id="kota" disabled required>
+                    <option value="">-- Pilih Wilayah --</option>
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Unit Bus</label>
+                    <input type="text" id="unit" placeholder="Contoh: SR3 PO X" required>
+                </div>
+                <div class="form-group">
+                    <label>Jumlah Peserta</label>
+                    <input type="number" id="jumlah" placeholder="Total Org" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Nomor WhatsApp</label>
+                <input type="tel" id="telp" placeholder="08xxxxxxxx" required>
+            </div>
+
+            <button type="submit">LOGIN & SUBMIT REGISTRASI</button>
+        </form>
+    </div>
+</div>
+
+<div id="dashboard">
+    <div class="header-dash">
+        <div><strong>BMC JAMNAS 2026</strong><br><small id="userGreet"></small></div>
+        <button onclick="location.reload()" style="background:#e74c3c; width:auto; font-size: 0.8em;">Logout</button>
+    </div>
+
+    <div class="grid-info">
+        <div class="card-info">
+            <h3>Konfirmasi Pendaftaran</h3>
+            <p><strong>Wilayah:</strong> <span id="resLokasi"></span></p>
+            <p><strong>Unit:</strong> <span id="resUnit"></span></p>
+            <p><strong>Kapasitas:</strong> <span id="resJumlah"></span> Orang</p>
+            <p><strong>ID Registrasi:</strong> <span style="color: green; font-weight: bold;">BMC-2026-OK</span></p>
+        </div>
+
+        <div class="card-info">
+            <h3>Panduan Navigasi GPS</h3>
+            <p><small>Tujuan: KP3B (Kawasan Pusat Pemerintahan Provinsi Banten)</small></p>
+            <div id="map"></div>
+            <button onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=-6.1200,106.1503', '_blank')" style="background:#2ecc71; margin-top: 15px;">
+                Mulai Arahkan GPS
+            </button>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Data Lengkap Jawa & Sumatera
+    const database = {
+        "Jawa": {
+            "Banten": ["Kota Serang", "Kab. Serang", "Kota Tangerang", "Kab. Tangerang", "Tangerang Selatan", "Cilegon", "Lebak", "Pandeglang"],
+            "DKI Jakarta": ["Jakarta Pusat", "Jakarta Barat", "Jakarta Timur", "Jakarta Utara", "Jakarta Selatan"],
+            "Jawa Barat": ["Cileungsi", "Kab. Bogor", "Kota Bogor", "Kota Bekasi", "Kab. Bekasi", "Depok", "Kota Bandung", "Kab. Bandung", "Sumedang", "Garut", "Tasikmalaya", "Ciamis", "Banjar", "Pangandaran", "Sukabumi", "Cianjur", "Karawang", "Subang", "Purwakarta", "Indramayu", "Cirebon", "Kuningan", "Majalengka"],
+            "Jawa Tengah": ["Kota Semarang", "Kab. Semarang", "Salatiga", "Solo/Surakarta", "Boyolali", "Sragen", "Klaten", "Wonogiri", "Sukoharjo", "Karanganyar", "Kudus", "Jepara", "Pati", "Rembang", "Blora", "Grobogan", "Pekalongan", "Tegal", "Brebes", "Pemalang", "Batang", "Purwokerto/Banyumas", "Cilacap", "Purbalingga", "Banjarnegara", "Kebumen", "Purworejo", "Wonosobo", "Magelang"],
+            "DI Yogyakarta": ["Yogyakarta City", "Sleman", "Bantul", "Gunungkidul", "Kulon Progo"],
+            "Jawa Timur": ["Surabaya", "Sidoarjo", "Gresik", "Malang", "Batu", "Pasuruan", "Probolinggo", "Lumajang", "Jember", "Banyuwangi", "Situbondo", "Bondowoso", "Madiun", "Ngawi", "Magetan", "Ponorogo", "Pacitan", "Kediri", "Blitar", "Tulungagung", "Trenggalek", "Nganjuk", "Jombang", "Mojokerto", "Lamongan", "Bojonegoro", "Tuban", "Madura (Bangkalan/Sampang/Pamekasan/Sumenep)"]
+        },
+        "Sumatera": {
+            "Aceh": ["Banda Aceh", "Lhokseumawe", "Langsa", "Meulaboh", "Aceh Besar", "Pidie"],
+            "Sumatera Utara": ["Medan", "Binjai", "Pematang Siantar", "Deli Serdang", "Langkat", "Karo", "Asahan", "Labuhanbatu"],
+            "Sumatera Barat": ["Padang", "Bukittinggi", "Payakumbuh", "Solok", "Pariaman", "Padang Panjang", "Sawahlunto", "Pasaman", "Pesisir Selatan"],
+            "Riau": ["Pekanbaru", "Dumai", "Siak", "Kampar", "Bengkalis", "Indragiri Hilir", "Indragiri Hulu"],
+            "Kepulauan Riau": ["Batam", "Tanjungpinang", "Bintan", "Karimun"],
+            "Jambi": ["Kota Jambi", "Muaro Jambi", "Bungo", "Tebo", "Merangin", "Kerinci", "Sarolangun"],
+            "Sumatera Selatan": ["Palembang", "Prabumulih", "Lubuklinggau", "Ogan Ilir", "Ogan Komering Ilir", "Banyuasin", "Musi Banyuasin", "Lahat", "Muara Enim"],
+            "Bengkulu": ["Kota Bengkulu", "Rejang Lebong", "Muko Muko", "Kepahiang"],
+            "Lampung": ["Bandar Lampung", "Metro", "Lampung Selatan (Bakauheni)", "Lampung Tengah", "Lampung Timur", "Pringsewu", "Pesawaran", "Tanggamus", "Tulang Bawang", "Way Kanan"]
+        }
+    };
+
+    function filterProvinsi() {
+        const pulau = document.getElementById('pulau').value;
+        const provSelect = document.getElementById('provinsi');
+        const kotaSelect = document.getElementById('kota');
+        
+        provSelect.innerHTML = '<option value="">-- Provinsi --</option>';
+        kotaSelect.innerHTML = '<option value="">-- Pilih Wilayah --</option>';
+        kotaSelect.disabled = true;
+
+        if(pulau) {
+            provSelect.disabled = false;
+            Object.keys(database[pulau]).forEach(p => {
+                provSelect.add(new Option(p, p));
+            });
+        } else {
+            provSelect.disabled = true;
+        }
+    }
+
+    function filterKota() {
+        const pulau = document.getElementById('pulau').value;
+        const prov = document.getElementById('provinsi').value;
+        const kotaSelect = document.getElementById('kota');
+        
+        kotaSelect.innerHTML = '<option value="">-- Pilih Wilayah --</option>';
+        
+        if(prov) {
+            kotaSelect.disabled = false;
+            database[pulau][prov].sort().forEach(k => {
+                kotaSelect.add(new Option(k, k));
+            });
+        } else {
+            kotaSelect.disabled = true;
+        }
+    }
+
+    document.getElementById('jamnasForm').onsubmit = function(e) {
+        e.preventDefault();
+        document.getElementById('login-page').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'block';
+
+        const korda = document.getElementById('kota').value + " (" + document.getElementById('provinsi').value + ")";
+        document.getElementById('userGreet').innerText = "Panitia: " + document.getElementById('nama').value;
+        document.getElementById('resLokasi').innerText = korda;
+        document.getElementById('resUnit').innerText = document.getElementById('unit').value;
+        document.getElementById('resJumlah').innerText = document.getElementById('jumlah').value;
+
+        // Map Banten
+        var map = L.map('map').setView([-6.1200, 106.1503], 10);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        L.marker([-6.1200, 106.1503]).addTo(map).bindPopup('Lokasi Utama JAMNAS BMC 2026').openPopup();
+    };
+</script>
+
+</body>
+</html>
